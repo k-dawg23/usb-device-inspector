@@ -4,21 +4,26 @@ package usb
 import (
 	"fmt"
 	"math"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 )
 
-type Interface struct{ Name, Class, Driver string }
+type Interface struct{ Name, Class, Subclass, Protocol, Driver string }
 type Device struct {
-	Name, VendorID, ProductID, Manufacturer, Product string
-	Bus, Address, Path, Speed, Version, Class, Power string
-	Interfaces                                       []Interface
+	Name, VendorID, ProductID, Manufacturer, Product                                     string
+	Bus, Address, Path, Speed, Version, Class, Subclass, Protocol, InterfaceCount, Power string
+	Interfaces                                                                           []Interface
+	TopologyMismatch                                                                     bool
 }
 type Counts struct{ Buses, Devices, Hubs, Peripherals, Unclassified, UnknownBus int }
 
 // Classification requires positive class evidence. Class 00 delegates to interfaces.
 func (d Device) Classification() string {
+	if regexp.MustCompile(`^usb[0-9]+$`).MatchString(d.Name) {
+		return "hub"
+	}
 	c := strings.ToLower(d.Class)
 	if c == "09" {
 		return "hub"
@@ -29,21 +34,26 @@ func (d Device) Classification() string {
 		}
 	}
 	if c == "00" && len(d.Interfaces) > 0 {
-		valid := false
+		allKnown := true
 		for _, i := range d.Interfaces {
 			v, err := strconv.ParseUint(i.Class, 16, 8)
 			if len(i.Class) != 2 || err != nil || v == 0 {
+				allKnown = false
 				continue
 			}
 			if v == 9 {
 				return "hub"
 			}
-			valid = true
 		}
-		if valid {
+		n, err := strconv.Atoi(d.InterfaceCount)
+		if err != nil || n != len(d.Interfaces) {
+			allKnown = false
+		}
+		if allKnown {
 			return "peripheral"
 		}
 	}
+
 	return "unclassified"
 }
 func Summarise(ds []Device) Counts {
@@ -69,6 +79,9 @@ func Summarise(ds []Device) Counts {
 	return c
 }
 func Speed(s string) string {
+	if !regexp.MustCompile(`^[0-9]+(?:\.[0-9]+)?$`).MatchString(s) {
+		return "Unavailable"
+	}
 	n, err := strconv.ParseFloat(s, 64)
 	if err != nil || n <= 0 || math.IsNaN(n) || math.IsInf(n, 0) {
 		return "Unavailable"
@@ -83,6 +96,9 @@ func Speed(s string) string {
 
 // Topology parses validated sysfs bus and port numbers; root hubs have path 0.
 func Topology(d Device) ([]uint64, bool) {
+	if d.TopologyMismatch {
+		return nil, false
+	}
 	b, e := strconv.ParseUint(d.Bus, 10, 32)
 	if e != nil || b == 0 {
 		return nil, false
@@ -131,4 +147,8 @@ func (d Device) Label() string {
 		return fmt.Sprintf("USB device %s:%s", d.VendorID, d.ProductID)
 	}
 	return "USB device (identification unavailable)"
+}
+
+func sortInterfaces(in []Interface) {
+	sort.Slice(in, func(i, j int) bool { return in[i].Name < in[j].Name })
 }

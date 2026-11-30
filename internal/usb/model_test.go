@@ -23,7 +23,7 @@ func TestSummaryAndOrder(t *testing.T) {
 	}
 }
 func TestCompositeClassification(t *testing.T) {
-	d := Device{Class: "00", Interfaces: []Interface{{Class: "03"}, {Class: "08"}}}
+	d := Device{Class: "00", InterfaceCount: "2", Interfaces: []Interface{{Class: "03"}, {Class: "08"}}}
 	if d.Classification() != "peripheral" {
 		t.Fatal(d.Classification())
 	}
