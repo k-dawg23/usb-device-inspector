@@ -3,6 +3,7 @@ package main
 import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/test"
+	"fyne.io/fyne/v2/widget"
 	"github.com/k-dawg23/usb-device-inspector/internal/usb"
 	"strings"
 	"sync/atomic"
@@ -101,5 +102,21 @@ func TestRefreshSelectionAndOverlap(t *testing.T) {
 	}
 	if strings.Contains(ui.details.Text, "Root") {
 		t.Fatal("uncertain selection retained")
+	}
+}
+
+func TestStructuredDetails(t *testing.T) {
+	d := usb.Device{Product: "Example", Manufacturer: "Maker", VendorID: "1234", ProductID: "abcd", Bus: "2", Address: "3", Path: "4", Class: "ef", Subclass: "02", Protocol: "01", Version: "2.00", Speed: "480", Power: "100mA", InterfaceCount: "2", Interfaces: []usb.Interface{{Name: "2-4:1.0", Class: "0e", Subclass: "01", Protocol: "00", Driver: "uvcvideo"}, {Name: "2-4:1.1", Class: "01", Driver: "snd-usb-audio"}}}
+	var text strings.Builder
+	for _, object := range deviceDetails(d) {
+		if label, ok := object.(*widget.Label); ok {
+			text.WriteString(label.Text)
+			text.WriteByte('\n')
+		}
+	}
+	for _, want := range []string{"Example", "Maker", "1234", "abcd", "Connection Observations", "480 Mbps", "2.00", "100mA", "Interfaces (reported: 2)", "2-4:1.0", "uvcvideo", "snd-usb-audio", "not measured consumption"} {
+		if !strings.Contains(text.String(), want) {
+			t.Errorf("missing %q", want)
+		}
 	}
 }
