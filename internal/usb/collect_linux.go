@@ -173,8 +173,13 @@ func driver(rootFD int, root string, dir *os.File, rel string) string {
 		return "Unavailable"
 	}
 	name := filepath.Base(p)
-	if len(name) > 128 || strings.ContainsAny(name, "\n\r\t") {
+	if len(name) > 128 || !utf8.ValidString(name) {
 		return "Unavailable"
+	}
+	for _, r := range name {
+		if !unicode.IsPrint(r) {
+			return "Unavailable"
+		}
 	}
 	return name
 }

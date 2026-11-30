@@ -89,6 +89,23 @@ func TestDriverStatesAndFixtureLinks(t *testing.T) {
 	if got := driver(fd, root, d, "devices/usb1/1-2/1-2:1.0"); got != "example" {
 		t.Fatalf("driver %q", got)
 	}
+	bad := filepath.Join(root, "bus/usb/drivers/bad\x1bname")
+	if err = os.Mkdir(bad, 0755); err != nil {
+		t.Fatal(err)
+	}
+	badTarget, err := filepath.Rel(dir, bad)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.Remove(filepath.Join(dir, "driver")); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.Symlink(badTarget, filepath.Join(dir, "driver")); err != nil {
+		t.Fatal(err)
+	}
+	if got := driver(fd, root, d, "devices/usb1/1-2/1-2:1.0"); got != "Unavailable" {
+		t.Fatalf("control character driver %q", got)
+	}
 	if err = os.Remove(filepath.Join(dir, "driver")); err != nil {
 		t.Fatal(err)
 	}
