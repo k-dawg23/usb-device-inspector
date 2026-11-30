@@ -114,6 +114,9 @@ func TestStructuredDetails(t *testing.T) {
 			text.WriteByte('\n')
 		}
 	}
+	if strings.Index(text.String(), "Interfaces (reported: 2)") > strings.Index(text.String(), "Connection Observations") {
+		t.Error("observations should follow interfaces")
+	}
 	for _, want := range []string{"Example", "Maker", "1234", "abcd", "Connection Observations", "480 Mbps", "2.00", "100mA", "Interfaces (reported: 2)", "2-4:1.0", "uvcvideo", "snd-usb-audio", "not measured consumption"} {
 		if !strings.Contains(text.String(), want) {
 			t.Errorf("missing %q", want)

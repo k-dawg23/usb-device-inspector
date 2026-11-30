@@ -61,6 +61,7 @@ func newInspector(a fyne.App, collect func() ([]usb.Device, error)) *inspector {
 	indicators := make([]fyne.CanvasObject, 6)
 	for i, name := range []string{"USB buses", "Device entries", "Hubs", "Peripherals", "Unclassified", "Unknown bus"} {
 		values[i] = widget.NewLabelWithStyle("0", fyne.TextAlignCenter, fyne.TextStyle{Bold: true})
+		values[i].SizeName = "summaryValue"
 		indicators[i] = container.NewCenter(container.NewHBox(values[i], widget.NewLabel(name)))
 	}
 	tree := widget.NewTree(func(id widget.TreeNodeID) []widget.TreeNodeID {
@@ -151,6 +152,7 @@ func newInspector(a fyne.App, collect func() ([]usb.Device, error)) *inspector {
 			})
 		}()
 	})
+	refresh.Importance = widget.HighImportance
 	helpText := wrapped("Tab to Focus tree (Space), then press Space. Use Up and Down to navigate, Right to expand, Left to collapse, and Space to select. Tab returns to other controls.")
 	helpText.Hide()
 	help := widget.NewButton("Keyboard help", func() {
@@ -170,8 +172,10 @@ func newInspector(a fyne.App, collect func() ([]usb.Device, error)) *inspector {
 	logo.FillMode = canvas.ImageFillContain
 	logo.SetMinSize(fyne.NewSize(48, 48))
 	title := widget.NewLabelWithStyle("USB Device Inspector", fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
-	title.TextStyle.Bold = true
-	header := container.NewBorder(nil, nil, logo, container.NewCenter(refresh), container.NewVBox(title, widget.NewLabel("One Week Builds")))
+	title.SizeName = "appTitle"
+	subtitle := widget.NewLabel("One Week Builds")
+	subtitle.SizeName = "secondaryText"
+	header := container.NewBorder(nil, nil, logo, container.NewCenter(container.NewThemeOverride(refresh, refreshTheme{})), container.NewVBox(title, subtitle))
 	headerSurface := container.NewStack(canvas.NewRectangle(color.NRGBA{R: 16, G: 27, B: 53, A: 255}), container.NewPadded(header))
 	summaryRow := container.NewGridWithColumns(6, indicators...)
 	footer := container.NewBorder(nil, nil, nil, widget.NewLabel("Counts describe sysfs entries, not physical enclosures."), status)
@@ -206,13 +210,35 @@ func (inspectorTheme) Font(style fyne.TextStyle) fyne.Resource {
 func (inspectorTheme) Icon(name fyne.ThemeIconName) fyne.Resource {
 	return theme.DefaultTheme().Icon(name)
 }
-func (inspectorTheme) Size(name fyne.ThemeSizeName) float32 { return theme.DefaultTheme().Size(name) }
+func (inspectorTheme) Size(name fyne.ThemeSizeName) float32 {
+	switch name {
+	case "appTitle":
+		return 22
+	case "deviceTitle":
+		return 20
+	case "summaryValue":
+		return 18
+	case "sectionTitle":
+		return 16
+	case "secondaryText":
+		return 13
+	}
+	return theme.DefaultTheme().Size(name)
+}
 func (inspectorTheme) Color(name fyne.ThemeColorName, variant fyne.ThemeVariant) color.Color {
 	switch name {
 	case theme.ColorNameBackground:
 		return color.NRGBA{24, 24, 24, 255}
 	case theme.ColorNameForeground:
-		return color.NRGBA{241, 243, 245, 255}
+		return color.NRGBA{255, 255, 255, 255}
+	case theme.ColorNameForegroundOnPrimary:
+		return color.NRGBA{16, 27, 53, 255}
+	case theme.ColorNameSelection:
+		return color.NRGBA{32, 90, 120, 255}
+	case theme.ColorNameButton:
+		return color.NRGBA{39, 41, 46, 255}
+	case theme.ColorNameShadow:
+		return color.NRGBA{72, 79, 89, 255}
 	case theme.ColorNamePrimary:
 		return color.NRGBA{37, 150, 190, 255}
 	case theme.ColorNameSeparator:
@@ -223,33 +249,44 @@ func (inspectorTheme) Color(name fyne.ThemeColorName, variant fyne.ThemeVariant)
 	return theme.DefaultTheme().Color(name, theme.VariantDark)
 }
 
-func deviceDetails(d usb.Device) []fyne.CanvasObject {
-	heading := func(s string) fyne.CanvasObject {
-		return widget.NewLabelWithStyle(s, fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
+type refreshTheme struct{ inspectorTheme }
+
+func (refreshTheme) Color(name fyne.ThemeColorName, variant fyne.ThemeVariant) color.Color {
+	if name == theme.ColorNameHover {
+		return color.NRGBA{50, 171, 213, 255}
 	}
-	row := func(k, v string) fyne.CanvasObject {
-		l := widget.NewLabel(k + ":  " + v)
-		l.Wrapping = fyne.TextWrapWord
+	return (inspectorTheme{}).Color(name, variant)
+}
+
+func deviceDetails(d usb.Device) []fyne.CanvasObject {
+	heading := func(s string) *widget.Label {
+		l := widget.NewLabelWithStyle(s, fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
+		l.SizeName = "sectionTitle"
 		return l
 	}
-	section := func(name string, rows ...fyne.CanvasObject) []fyne.CanvasObject {
-		return append([]fyne.CanvasObject{widget.NewSeparator(), heading(name)}, rows...)
+	section := func(name, content string) []fyne.CanvasObject {
+		return []fyne.CanvasObject{widget.NewSeparator(), heading(name), wrapped(content)}
 	}
-	objects := []fyne.CanvasObject{heading(d.Label()), widget.NewLabel("Manufacturer: " + available(d.Manufacturer)), row("Classification", d.Classification()), row("Negotiated signalling rate", usb.Speed(d.Speed)), row("USB specification version", available(d.Version))}
-	objects = append(objects, section("Connection Observations", wrapped("Speed is the current reported signalling rate, not measured throughput or maximum device capability. USB version does not establish maximum speed. Devices can normally run at different rates; shared upstream capacity may affect performance. Investigate the connection if needed. Declared power is configuration information, not measured consumption."))...)
-	objects = append(objects, section("Identification", row("Vendor ID", available(d.VendorID)), row("Product ID", available(d.ProductID)))...)
-	objects = append(objects, section("Connection", row("Bus", available(d.Bus)), row("Device address", available(d.Address)), row("Connection path", available(d.Path)))...)
-	objects = append(objects, section("Technical information", row("Device class", available(d.Class)), row("Subclass", available(d.Subclass)), row("Protocol", available(d.Protocol)))...)
-	objects = append(objects, section("Speed and power", row("Maximum supported speed", "Unknown"), row("Declared maximum power", available(d.Power)))...)
-	objects = append(objects, section("Interfaces (reported: "+available(d.InterfaceCount)+")")...)
+	name := heading(d.Label())
+	name.SizeName = "deviceTitle"
+	manufacturer := widget.NewLabel("Manufacturer: " + available(d.Manufacturer))
+	manufacturer.SizeName = "secondaryText"
+	objects := []fyne.CanvasObject{name, manufacturer, wrapped(fmt.Sprintf("Classification: %s\nNegotiated signalling rate: %s\nUSB specification version: %s", d.Classification(), usb.Speed(d.Speed), available(d.Version)))}
+	objects = append(objects, section("Identification", fmt.Sprintf("Vendor ID: %s\nProduct ID: %s", available(d.VendorID), available(d.ProductID)))...)
+	objects = append(objects, section("Connection", fmt.Sprintf("Bus: %s\nDevice address: %s\nConnection path: %s", available(d.Bus), available(d.Address), available(d.Path)))...)
+	objects = append(objects, section("Technical information", fmt.Sprintf("Device class: %s\nSubclass: %s\nProtocol: %s", available(d.Class), available(d.Subclass), available(d.Protocol)))...)
+	objects = append(objects, section("Speed and power", fmt.Sprintf("Maximum supported speed: Unknown\nDeclared maximum power: %s", available(d.Power)))...)
+	objects = append(objects, widget.NewSeparator(), heading("Interfaces (reported: "+available(d.InterfaceCount)+")"))
 	if len(d.Interfaces) == 0 {
 		objects = append(objects, widget.NewLabel("Unavailable"))
 	}
 	for _, i := range d.Interfaces {
-		objects = append(objects, heading(i.Name), row("Class", available(i.Class)), row("Subclass", available(i.Subclass)), row("Protocol", available(i.Protocol)), row("Driver", i.Driver))
+		objects = append(objects, heading(i.Name), wrapped(fmt.Sprintf("Class: %s\nSubclass: %s\nProtocol: %s\nDriver: %s", available(i.Class), available(i.Subclass), available(i.Protocol), i.Driver)))
 	}
+	objects = append(objects, section("Connection Observations", "Speed is the current reported signalling rate, not measured throughput or maximum device capability. USB version does not establish maximum speed. Devices can normally run at different rates; shared upstream capacity may affect performance. Investigate the connection if needed. Declared power is configuration information, not measured consumption.")...)
 	return objects
 }
+
 func wrapped(s string) *widget.Label {
 	l := widget.NewLabel(s)
 	l.Wrapping = fyne.TextWrapWord
