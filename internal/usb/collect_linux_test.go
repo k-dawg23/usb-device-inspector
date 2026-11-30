@@ -35,6 +35,7 @@ func TestCollectFixtureAndBoundary(t *testing.T) {
 	write("devices/usb1/1-2/bDeviceClass", "00")
 	write("devices/usb1/1-2/bNumInterfaces", "1")
 	write("devices/usb1/1-2/product", strings.Repeat("a", 4097))
+	write("devices/usb1/1-2/version", "2.00\u202e")
 	write("devices/usb1/1-2/1-2:1.0/bInterfaceClass", "03")
 	for link, target := range map[string]string{"usb1": "../../../devices/usb1", "1-2": "../../../devices/usb1/1-2", "1-2:1.0": "../../../devices/usb1/1-2/1-2:1.0", "2-1": "/etc"} {
 		if err := os.Symlink(target, filepath.Join(root, "bus/usb/devices", link)); err != nil {
@@ -48,7 +49,7 @@ func TestCollectFixtureAndBoundary(t *testing.T) {
 	if len(ds) != 2 {
 		t.Fatalf("devices: %+v", ds)
 	}
-	if ds[1].Product != "" || len(ds[1].Interfaces) != 1 || ds[1].Interfaces[0].Driver != "Unbound" || ds[1].Classification() != "peripheral" {
+	if ds[1].Version != "" || ds[1].Product != "" || len(ds[1].Interfaces) != 1 || ds[1].Interfaces[0].Driver != "Unbound" || ds[1].Classification() != "peripheral" {
 		t.Fatalf("device: %+v", ds[1])
 	}
 	if err := os.Symlink("/etc/passwd", filepath.Join(root, "devices/usb1/1-2/manufacturer")); err != nil {

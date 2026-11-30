@@ -124,7 +124,7 @@ func attribute(dir *os.File, name string) string {
 		return ""
 	}
 	for _, r := range s {
-		if unicode.IsControl(r) {
+		if !unicode.IsPrint(r) {
 			return ""
 		}
 	}
@@ -134,7 +134,7 @@ func attribute(dir *os.File, name string) string {
 // confinedDir resolves links within the root in the kernel and verifies the
 // opened directory, so changing links cannot redirect later attribute reads.
 func confinedDir(rootFD int, root, name string) (*os.File, string, error) {
-	fd, err := unix.Openat2(rootFD, name, &unix.OpenHow{Flags: unix.O_RDONLY | unix.O_DIRECTORY | unix.O_CLOEXEC, Resolve: unix.RESOLVE_IN_ROOT | unix.RESOLVE_NO_MAGICLINKS})
+	fd, err := unix.Openat2(rootFD, name, &unix.OpenHow{Flags: unix.O_PATH | unix.O_DIRECTORY | unix.O_CLOEXEC, Resolve: unix.RESOLVE_IN_ROOT | unix.RESOLVE_NO_MAGICLINKS})
 	if err != nil {
 		return nil, "", err
 	}
