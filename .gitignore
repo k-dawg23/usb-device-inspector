@@ -1,0 +1,8 @@
+/bin/
+/build/
+/dist/
+/usb-device-inspector
+*.test
+*.out
+.env
+.env.*
