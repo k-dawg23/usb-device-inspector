@@ -98,3 +98,40 @@ func TestDriverStatesAndFixtureLinks(t *testing.T) {
 		t.Fatalf("escaped driver %q", got)
 	}
 }
+
+func TestMalformedAttributesAndDeclaredPower(t *testing.T) {
+	d := Device{VendorID: "1234", ProductID: "xyz!", Bus: "bad", Address: "7", Path: "2.bad", Class: "zz", Version: "2.00", Power: "900mA", InterfaceCount: "not-a-count"}
+	validateDevice(&d)
+	if d.VendorID != "1234" || d.ProductID != "" || d.Bus != "" || d.Address != "7" || d.Path != "" || d.Class != "" || d.Version != "2.00" || d.Power != "900mA" || d.InterfaceCount != "" {
+		t.Fatalf("validation: %+v", d)
+	}
+	d.Power = "900 watts"
+	validateDevice(&d)
+	if d.Power != "" {
+		t.Fatal("malformed power accepted")
+	}
+}
+
+func TestRemovedInterfaceIsNotReportedUnbound(t *testing.T) {
+	root := t.TempDir()
+	p := filepath.Join(root, "interface")
+	if err := os.Mkdir(p, 0755); err != nil {
+		t.Fatal(err)
+	}
+	fd, err := unix.Open(root, unix.O_PATH|unix.O_DIRECTORY|unix.O_CLOEXEC, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unix.Close(fd)
+	dir, err := openDir(fd, "interface")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer dir.Close()
+	if err = os.Remove(p); err != nil {
+		t.Fatal(err)
+	}
+	if got := driver(fd, root, dir, "interface"); got != "Unavailable" {
+		t.Fatalf("removed interface: %s", got)
+	}
+}

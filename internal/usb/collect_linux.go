@@ -155,6 +155,10 @@ func driver(rootFD int, root string, dir *os.File, rel string) string {
 	var stat unix.Stat_t
 	err := unix.Fstatat(int(dir.Fd()), "driver", &stat, unix.AT_SYMLINK_NOFOLLOW)
 	if errors.Is(err, unix.ENOENT) {
+		var state unix.Stat_t
+		if unix.Fstat(int(dir.Fd()), &state) != nil || state.Nlink == 0 {
+			return "Unavailable"
+		}
 		return "Unbound"
 	}
 	if err != nil || stat.Mode&unix.S_IFMT != unix.S_IFLNK {

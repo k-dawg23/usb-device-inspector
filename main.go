@@ -78,7 +78,7 @@ func newInspector(a fyne.App, collect func() ([]usb.Device, error)) *inspector {
 		}
 		n, e := strconv.Atoi(id)
 		if e == nil && n >= 0 && n < len(devices) {
-			l.SetText(devices[n].Label())
+			l.SetText(fmt.Sprintf("%s (%s)", devices[n].Label(), devices[n].Name))
 		}
 	})
 	tree.OnSelected = func(id widget.TreeNodeID) {

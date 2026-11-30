@@ -32,3 +32,19 @@ func TestCompositeClassification(t *testing.T) {
 		t.Fatal(d.Classification())
 	}
 }
+
+func TestUncertainInterfaceEvidence(t *testing.T) {
+	d := Device{Class: "00", InterfaceCount: "2", Interfaces: []Interface{{Class: "03"}}}
+	if d.Classification() != "unclassified" {
+		t.Fatal("incomplete interface evidence classified as peripheral")
+	}
+	d.Interfaces = append(d.Interfaces, Interface{Class: "09"})
+	if d.Classification() != "hub" {
+		t.Fatal("positive hub evidence ignored")
+	}
+	for _, s := range []string{"0x1p2", "+12", "Inf", "NaN", ""} {
+		if Speed(s) != "Unavailable" {
+			t.Errorf("accepted %q", s)
+		}
+	}
+}
