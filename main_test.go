@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/test"
 	"github.com/k-dawg23/usb-device-inspector/internal/usb"
 	"strings"
@@ -16,6 +17,41 @@ func TestDetailsExplainReportedValues(t *testing.T) {
 		if !strings.Contains(text, part) {
 			t.Errorf("missing %q", part)
 		}
+	}
+}
+
+func TestKeyboardTreeNavigation(t *testing.T) {
+	a := test.NewApp()
+	defer a.Quit()
+	ui := newInspector(a, func() ([]usb.Device, error) {
+		return []usb.Device{
+			{Name: "usb1", Bus: "1", Path: "0", Product: "Root", Class: "09"},
+			{Name: "1-2", Bus: "1", Path: "2", Product: "Peripheral", Class: "03"},
+		}, nil
+	})
+	defer ui.window.Close()
+	ui.refresh.OnTapped()
+	deadline := time.Now().Add(3 * time.Second)
+	for ui.busy.Load() && time.Now().Before(deadline) {
+		time.Sleep(time.Millisecond)
+	}
+	if ui.busy.Load() {
+		t.Fatal("refresh did not complete")
+	}
+	ui.tree.CloseBranch("0")
+	ui.window.Canvas().Focus(ui.tree)
+	ui.tree.TypedKey(&fyne.KeyEvent{Name: fyne.KeyRight})
+	if !ui.tree.IsBranchOpen("0") {
+		t.Fatal("Right did not expand root")
+	}
+	ui.tree.TypedKey(&fyne.KeyEvent{Name: fyne.KeySpace})
+	if !strings.Contains(ui.details.Text, "Peripheral") {
+		t.Fatal("Space did not select child:", ui.details.Text)
+	}
+	ui.tree.TypedKey(&fyne.KeyEvent{Name: fyne.KeyLeft})
+	ui.tree.TypedKey(&fyne.KeyEvent{Name: fyne.KeyLeft})
+	if ui.tree.IsBranchOpen("0") {
+		t.Fatal("Left did not collapse root")
 	}
 }
 

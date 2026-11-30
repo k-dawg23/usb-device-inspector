@@ -123,7 +123,9 @@ func newInspector(a fyne.App, collect func() ([]usb.Device, error)) *inspector {
 			})
 		}()
 	})
-	left := container.NewBorder(container.NewVBox(widget.NewLabel("USB hierarchy"), widget.NewLabel("Keyboard: focus tree with Space, then use arrows and Space."), focus), nil, nil, nil, tree)
+	keyboardHelp := widget.NewLabel("Keyboard: Space on Focus tree; arrows move, Right expands, Left collapses, Space selects.")
+	keyboardHelp.Wrapping = fyne.TextWrapWord
+	left := container.NewBorder(container.NewVBox(widget.NewLabel("USB hierarchy"), keyboardHelp, focus), nil, nil, nil, tree)
 	right := container.NewBorder(widget.NewLabel("Device details and observations"), nil, nil, nil, container.NewVScroll(details))
 	split := container.NewHSplit(left, right)
 	split.Offset = 0.4
