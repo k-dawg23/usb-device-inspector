@@ -235,6 +235,8 @@ func (inspectorTheme) Color(name fyne.ThemeColorName, variant fyne.ThemeVariant)
 		return color.NRGBA{16, 27, 53, 255}
 	case theme.ColorNameSelection:
 		return color.NRGBA{32, 90, 120, 255}
+	case theme.ColorNameFocus:
+		return color.NRGBA{40, 111, 136, 255}
 	case theme.ColorNameButton:
 		return color.NRGBA{39, 41, 46, 255}
 	case theme.ColorNameShadow:
@@ -252,7 +254,7 @@ func (inspectorTheme) Color(name fyne.ThemeColorName, variant fyne.ThemeVariant)
 type refreshTheme struct{ inspectorTheme }
 
 func (refreshTheme) Color(name fyne.ThemeColorName, variant fyne.ThemeVariant) color.Color {
-	if name == theme.ColorNameHover {
+	if name == theme.ColorNameHover || name == theme.ColorNameFocus {
 		return color.NRGBA{50, 171, 213, 255}
 	}
 	return (inspectorTheme{}).Color(name, variant)
